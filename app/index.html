@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A clear overview of project status, ownership, activity, and priority.">
+    <title>Project Pulse</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module">
+      const projectGrid = document.querySelector("#project-grid");
+
+      function showMessage(message, className, role) {
+        const notice = document.createElement("p");
+        notice.className = className;
+        notice.setAttribute("role", role);
+        notice.textContent = message;
+        projectGrid.replaceChildren(notice);
+      }
+
+      function createField(label, value, className) {
+        const wrapper = document.createElement("div");
+        const fieldLabel = document.createElement("span");
+        const fieldValue = document.createElement("p");
+
+        fieldLabel.className = "recent-activity-label";
+        fieldLabel.textContent = label;
+        fieldValue.className = className;
+        fieldValue.textContent = value;
+        wrapper.append(fieldLabel, fieldValue);
+        return wrapper;
+      }
+
+      function createProjectCard(project) {
+        const card = document.createElement("article");
+        const header = document.createElement("header");
+        const identity = document.createElement("div");
+        const name = document.createElement("h2");
+        const owner = document.createElement("span");
+        const status = document.createElement("span");
+        const details = document.createElement("div");
+        const activity = createField("Recent activity", project.recentActivity, "recent-activity");
+        const priorityRow = document.createElement("dl");
+        const priorityLabel = document.createElement("dt");
+        const priorityValue = document.createElement("dd");
+        const statusClass = project.status.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const priorityClass = project.priority.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+        card.className = "project-card";
+        card.dataset.status = project.status;
+        header.className = "project-card-header";
+        identity.className = "project-identity";
+        name.textContent = project.name;
+        owner.className = "project-owner";
+        owner.textContent = `Owner: ${project.owner}`;
+        status.className = `status-badge status-${statusClass}`;
+        status.dataset.status = project.status;
+        status.textContent = project.status;
+        header.append(identity, status);
+        identity.append(name, owner);
+
+        details.className = "project-card__body";
+        priorityRow.className = "project-priority";
+        priorityLabel.textContent = "Priority";
+        priorityValue.className = `priority-badge priority-${priorityClass}`;
+        priorityValue.dataset.priority = project.priority;
+        priorityValue.textContent = project.priority;
+        priorityRow.append(priorityLabel, priorityValue);
+        details.append(activity, priorityRow);
+        card.append(header, details);
+        return card;
+      }
+
+      function isProject(project) {
+        return project !== null
+          && typeof project === "object"
+          && ["name", "owner", "status", "recentActivity", "priority"]
+            .every((field) => typeof project[field] === "string" && project[field].trim() !== "");
+      }
+
+      async function loadProjects() {
+        try {
+          const response = await fetch("project-data.json");
+          if (!response.ok) {
+            throw new Error(`The project data request failed (${response.status}).`);
+          }
+
+          const data = await response.json();
+          if (!data || !Array.isArray(data.projects) || !data.projects.every(isProject)) {
+            throw new Error("The project data has an unexpected format.");
+          }
+          if (data.projects.length === 0) {
+            showMessage("No projects are available yet.", "loading-state", "status");
+            return;
+          }
+
+          projectGrid.replaceChildren(...data.projects.map(createProjectCard));
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : "An unknown error occurred.";
+          showMessage(`Projects could not be loaded. ${detail} Check that the dashboard is served over HTTP and project-data.json is available.`, "error-state", "alert");
+        }
+      }
+
+      loadProjects();
+    </script>
+  </head>
+  <body>
+    <main class="dashboard">
+      <header class="dashboard-header">
+        <div>
+          <h1>Project Pulse</h1>
+          <p class="dashboard-subtitle">A quick view of your team's project health, ownership, and next priorities.</p>
+        </div>
+      </header>
+      <section id="project-grid" class="project-grid" aria-label="Projects" aria-live="polite">
+        <p class="loading-state" role="status">Loading projects…</p>
+      </section>
+    </main>
+  </body>
+</html>
